@@ -8,19 +8,12 @@ namespace Wordle_Game
         private bool gameOver = false;        // true, когда игра закончилась
         private Random rnd = new Random();    // генератор случайных чисел
 
-        // временный список слов
-        private string[] words =
-        {
-        "арбуз", "берег", "билет", "ветер", "волна", "время", "герой", "голос",
-        "город", "гроза", "дверь", "дождь", "земля", "книга", "кошка", "лампа",
-        "метро", "месяц", "осень", "песок", "почта", "птица", "радио", "речка",
-        "слово", "стена", "трава", "туман", "улица", "школа", "экран", "ягода"
-        };
+        private string[] allWords = new string[0];       // допустимые слова (для проверки ввода)
+        private string[] secretWords = new string[0];    // слова, которые можно загадать
         public Wordle_Game()
         {
             InitializeComponent();
-            secret = words[rnd.Next(words.Length)];   // случайное слово из списка
-            Text = secret;                       // ВРЕМЕННО: показываем ответ в заголовке для проверки
+           
 
             for (int i = 0; i < 6; i++)
             {
@@ -41,7 +34,13 @@ namespace Wordle_Game
             dataGridViewGame.Enter += (s, e) => ActiveControl = null;
 
             dataGridViewGame.ClearSelection();
+
+            if (LoadWords())
+                StartNewGame();
+            else
+                gameOver = true;     // слов нет: ввод закрыт, игра не стартует
         }
+            
 
         private void Form1_Load(object sender, EventArgs e)
         {
@@ -55,7 +54,7 @@ namespace Wordle_Game
                 MessageBox.Show("Нужно 5 букв");
                 return;
             }
-            if (Array.IndexOf(words, current) < 0)      // слова нет в списке
+            if (Array.IndexOf(allWords, current) < 0 && Array.IndexOf(secretWords, current) < 0)
             {
                 MessageBox.Show("Нет такого слова");
                 return;
@@ -106,18 +105,65 @@ namespace Wordle_Game
             if (current == secret)
             {
                 gameOver = true;
-                MessageBox.Show("Победа!");
+                dataGridViewGame.Refresh();
+                AskNewGame("Победа!");
             }
             else if (row == 5)
             {
                 gameOver = true;
-                MessageBox.Show("Поражение. Слово: " + secret.ToUpper());
+                dataGridViewGame.Refresh();
+                AskNewGame("Поражение. Слово: " + secret.ToUpper());
             }
             else
             {
                 row++;
                 current = "";
             }
+        }
+        // Читает оба файла в массивы; возвращает true, если всё загрузилось
+        private bool LoadWords()
+        {
+            string pathValid = Path.Combine(Application.StartupPath, "Words_All.txt");
+            string pathAnswers = Path.Combine(Application.StartupPath, "Words_Answers.txt");
+
+            if (!File.Exists(pathValid) || !File.Exists(pathAnswers))
+            {
+                MessageBox.Show("Не найдены файлы Words_All.txt и Words_Answers.txt рядом с программой.");
+                return false;
+            }
+
+            allWords = File.ReadAllLines(pathValid);        // каждая строка файла = одно слово
+            secretWords = File.ReadAllLines(pathAnswers);
+            return secretWords.Length > 0;
+        }
+        private void StartNewGame()
+        {
+            secret = secretWords[rnd.Next(secretWords.Length)];   // у массива свойство Length, а не Count  // новое случайное слово
+            this.Text = secret;                       // ВРЕМЕННО: ответ в заголовке
+            current = "";                             // набранных букв нет
+            row = 0;                                  // снова первая строка
+            gameOver = false;                         // ввод разрешён
+
+            // очищаем все 30 клеток: 6 строк по 5 клеток
+            for (int r = 0; r < 6; r++)
+            {
+                for (int c = 0; c < 5; c++)
+                {
+                    dataGridViewGame.Rows[r].Cells[c].Value = "";                            // стираем букву
+                    dataGridViewGame.Rows[r].Cells[c].Style = new DataGridViewCellStyle();   // сбрасываем цвета
+                }
+            }
+            dataGridViewGame.ClearSelection();
+        }
+        private void AskNewGame(string message)
+        {
+            DialogResult result = MessageBox.Show(
+                message + "\nСыграть ещё раз?",
+                "Конец игры",
+                MessageBoxButtons.YesNo);
+
+            if (result == DialogResult.Yes)
+                StartNewGame();
         }
 
         private void Wordle_Game_KeyPress(object sender, KeyPressEventArgs e)
